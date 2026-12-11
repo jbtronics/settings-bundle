@@ -33,6 +33,7 @@ use Jbtronics\SettingsBundle\Metadata\MetadataManagerInterface;
 use Jbtronics\SettingsBundle\Metadata\ParameterMetadata;
 use Jbtronics\SettingsBundle\Proxy\LazyObjectHelper;
 use Jbtronics\SettingsBundle\Proxy\ProxyFactoryInterface;
+use Jbtronics\SettingsBundle\Proxy\SettingsProxyInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -74,12 +75,17 @@ final class SettingsManager implements SettingsManagerInterface, ResetInterface
         }
 
         //If not create a new instance of the given settings class with the default values
-        if (!$lazy) { //If we are not lazy, we initialize the settings class immediately
+        //Before PHP 8.4 only proxies can be made lazy again by reset(), so we always need one there
+        if (!$lazy && PHP_VERSION_ID >= 80400) { //If we are not lazy, we initialize the settings class immediately
             $settings = $this->getInitializedVersion($settingsClass);
         } else { //Otherwise we create a lazy loading proxy
             $settings = $this->proxyFactory->createProxy($settingsClass, function (object $instance) use ($settingsClass) {
                 $this->getInitializedVersion($settingsClass, $instance);
             });
+
+            if (!$lazy && $settings instanceof SettingsProxyInterface && method_exists($settings, 'initializeLazyObject')) {
+                $settings->initializeLazyObject();
+            }
         }
 
         //Add it to our memory map
@@ -224,8 +230,23 @@ final class SettingsManager implements SettingsManagerInterface, ResetInterface
 
     public function reset(): void
     {
-        //Reset all cached settings classes, to trigger a reload on new requests
-        $this->settings_by_class = [];
+        //Services keep references to the settings instances they got injected, and in worker mode (FrankenPHP,
+        //RoadRunner) these services live across requests. So we must keep the instances and only make them reload
+        //their values on the next access, otherwise those services would keep the values of an earlier request.
+        foreach ($this->settings_by_class as $settingsClass => $instance) {
+            //Not loaded yet, so it will load the current values anyway
+            if (LazyObjectHelper::isUninitializedLazyObject($instance)) {
+                continue;
+            }
+
+            if (PHP_VERSION_ID >= 80400) {
+                (new \ReflectionClass($instance))->resetAsLazyGhost($instance, function (object $instance) use ($settingsClass): void {
+                    $this->getInitializedVersion($settingsClass, $instance);
+                });
+            } elseif ($instance instanceof SettingsProxyInterface && method_exists($instance, 'resetLazyObject')) {
+                $instance->resetLazyObject();
+            }
+        }
     }
 
 

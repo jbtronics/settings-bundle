@@ -26,8 +26,10 @@
 namespace Jbtronics\SettingsBundle\Tests\Manager;
 
 use Jbtronics\SettingsBundle\Helper\PropertyAccessHelper;
+use Jbtronics\SettingsBundle\Manager\SettingsHydratorInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsManager;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
+use Jbtronics\SettingsBundle\Metadata\MetadataManagerInterface;
 use Jbtronics\SettingsBundle\Proxy\SettingsProxyInterface;
 use Jbtronics\SettingsBundle\Tests\Proxy\LazyObjectTestHelper;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\CircularEmbedSettings;
@@ -104,6 +106,67 @@ class SettingsManagerTest extends KernelTestCase
 
         //And the value should be the one, which we saved before
         $this->assertEquals('changed', $settings->getValue1());
+    }
+
+    public function resetDataProvider(): iterable
+    {
+        yield 'eager' => [false];
+        yield 'lazy' => [true];
+    }
+
+    /**
+     * In worker mode (FrankenPHP, RoadRunner) services keep the settings instance they got injected across requests.
+     * After a reset, that same instance must reload its values instead of being replaced by a new one.
+     * @dataProvider resetDataProvider
+     */
+    public function testResetReloadsInstancesInPlace(bool $lazy): void
+    {
+        /** @var SimpleSettings $settings */
+        $settings = $this->service->get(SimpleSettings::class, $lazy);
+        $this->assertEquals('default', $settings->getValue1());
+
+        //An unsaved change, standing in for a value that another request changed in the storage
+        $settings->setValue1('changed');
+
+        $this->service->reset();
+
+        //The instance a service holds shows the stored value again...
+        $this->assertEquals('default', $settings->getValue1());
+        //...and is still the one the manager hands out
+        $this->assertSame($settings, $this->service->get(SimpleSettings::class));
+    }
+
+    /**
+     * The values must not be loaded during the reset already, as they can still change until the next request, and the
+     * storage adapters might not be reset yet.
+     * @dataProvider resetDataProvider
+     */
+    public function testResetDoesNotReloadTooEarly(bool $lazy): void
+    {
+        /** @var SimpleSettings $settings */
+        $settings = $this->service->get(SimpleSettings::class, $lazy);
+        $this->assertEquals('default', $settings->getValue1());
+
+        $copy = $this->service->createTemporaryCopy($settings);
+        $copy->setValue1('changed');
+
+        $this->service->reset();
+
+        //Write to the storage without the manager, like another process would do
+        self::getContainer()->get(SettingsHydratorInterface::class)->persist(
+            $copy,
+            self::getContainer()->get(MetadataManagerInterface::class)->getSettingsMetadata(SimpleSettings::class)
+        );
+
+        $this->assertEquals('changed', $settings->getValue1());
+        $this->assertSame($settings, $this->service->get(SimpleSettings::class));
+    }
+
+    public function testGetEagerIsInitialized(): void
+    {
+        $settings = $this->service->get(SimpleSettings::class);
+        $this->assertInstanceOf(SimpleSettings::class, $settings);
+        $this->assertTrue(LazyObjectTestHelper::isLazyObjectInitialized($settings));
     }
 
     public function testGetLazy(): void

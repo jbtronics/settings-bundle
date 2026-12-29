@@ -194,4 +194,17 @@ class SettingsFormFactoryTest extends KernelTestCase
         $this->expectException(LogicException::class);
         $this->service->createMultiSettingsFormBuilder([SimpleSettings::class, EmbedSettings::class]);
     }
+
+    public function testSettingsEmbeddedMultipleTimes(): void
+    {
+        //With these groups SimpleSettings is embedded directly and via CircularEmbedSettings, but this is not circular
+        $groups = ['default', 'group1'];
+        $metadata = self::getContainer()->get(MetadataManagerInterface::class)->getSettingsMetadata(EmbedSettings::class);
+        $this->assertFalse($this->service->checkForCircularEmbedded($metadata, $groups));
+
+        //However it can not be rendered, as the fields would overwrite each other
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('is embedded multiple times');
+        $this->service->createSettingsFormBuilder($this->settingsManager->createTemporaryCopy(EmbedSettings::class), $groups);
+    }
 }

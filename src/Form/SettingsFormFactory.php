@@ -62,6 +62,8 @@ final class SettingsFormFactory implements SettingsFormFactoryInterface
                 ));
         }
 
+        $this->ensureNoDuplicateEmbedded($settingsMetadata, $groups);
+
         //If a string is passed, get the current settings instance from the settings manager
         //This is deprecated
         if (is_string($settings)) {
@@ -101,6 +103,8 @@ final class SettingsFormFactory implements SettingsFormFactoryInterface
                         $settingsMetadata->getClassName(),
                     ));
             }
+
+            $this->ensureNoDuplicateEmbedded($settingsMetadata, $groups);
 
             //If a string is passed, get the current settings instance from the settings manager
             //This is deprecated
@@ -147,7 +151,6 @@ final class SettingsFormFactory implements SettingsFormFactoryInterface
             if (in_array($embeddedMetadata->getTargetClass(), $already_checked, true)) {
                 return true;
             }
-            $already_checked[] = $embeddedMetadata->getTargetClass();
             $embeddedMeta = $this->metadataManager->getSettingsMetadata($embeddedMetadata->getTargetClass());
             if ($this->checkForCircularEmbedded($embeddedMeta, $groups, $already_checked)) {
                 return true;
@@ -155,5 +158,26 @@ final class SettingsFormFactory implements SettingsFormFactoryInterface
         }
 
         return false;
+    }
+
+    /**
+     * Ensures that every settings class is only rendered once in the form. Otherwise, there would be multiple fields for the
+     * same parameter, and the unchanged value of one field would overwrite the changed value of the other one.
+     * The structure must not be circular.
+     * @param  string[]  $found The classes which were already found
+     * @throws \LogicException If a settings class would be rendered multiple times
+     */
+    private function ensureNoDuplicateEmbedded(SettingsMetadata $metadata, ?array $groups, array &$found = []): void
+    {
+        if (in_array($metadata->getClassName(), $found, true)) {
+            throw new \LogicException(sprintf('The settings class "%s" is embedded multiple times, and would be rendered more than once in the form. Changes to one of the fields would be overwritten by the other ones. Use the groups option to only render one of them.',
+                $metadata->getClassName()));
+        }
+        $found[] = $metadata->getClassName();
+
+        $embeddedToRender = $groups === null ? $metadata->getEmbeddedSettings() : $metadata->getEmbeddedSettingsWithOneOfGroups($groups);
+        foreach ($embeddedToRender as $embeddedMetadata) {
+            $this->ensureNoDuplicateEmbedded($this->metadataManager->getSettingsMetadata($embeddedMetadata->getTargetClass()), $groups, $found);
+        }
     }
 }

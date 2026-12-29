@@ -87,6 +87,19 @@ private string $myString;
 private string $value2;
 ```
 
+## Empty values
+
+Symfony forms convert empty inputs to `null` by default. If the parameter is not nullable, the value is not written to the settings object and a form error is shown on the field instead.
+
+If an empty string should be a valid value for a non-nullable string parameter, set the `empty_data` form option:
+
+```php
+#[SettingsParameter(formOptions: ['empty_data' => '', 'required' => false])]
+private string $myString = '';
+```
+
+If the setter of a non-nullable property accepts `null` and handles it itself, set the `nullable` option of the `#[SettingsParameter]` attribute to `true` to pass the `null` value to the setter.
+
 ## Rendering only particular parameters
 
 If you want to render only a subset of the parameters (or embedded settings) of a settings class, you can pass an array of groups to the `groups` parameter of the `createSettingsFormBuilder()` or `createMultiSettingsFormBuilder()` methods. Only parameters which are in one of the given groups will be rendered. If no groups are given, all parameters will be rendered.

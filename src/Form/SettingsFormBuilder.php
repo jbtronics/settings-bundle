@@ -36,6 +36,8 @@ use Jbtronics\SettingsBundle\ParameterTypes\ParameterTypeWithFormDefaultsInterfa
 use Jbtronics\SettingsBundle\Metadata\ParameterMetadata;
 use Jbtronics\SettingsBundle\Metadata\SettingsMetadata;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\CallbackTransformer;
+use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\Valid;
@@ -76,6 +78,17 @@ final class SettingsFormBuilder implements SettingsFormBuilderInterface
     public function addSettingsParameter(FormBuilderInterface $builder, ParameterMetadata $parameter, array $options = []): void
     {
         $builder->add($parameter->getPropertyName(), $this->getFormTypeForParameter($parameter), $this->getFormOptions($parameter, $options));
+
+        if (!$parameter->isNullable()) {
+            //Symfony forms convert empty inputs to null, which can not be written to a non-nullable property.
+            //Fields with a failed transformation are not written to the settings object and show a form error instead.
+            //The transformer is added after the field was built, so that it runs after all transformers of the form type.
+            $builder->get($parameter->getPropertyName())->addModelTransformer(new CallbackTransformer(
+                static fn (mixed $value): mixed => $value,
+                static fn (mixed $value): mixed => $value
+                    ?? throw new TransformationFailedException('The parameter is not nullable, but no value was given.', invalidMessage: 'This value should not be blank.'),
+            ));
+        }
     }
 
     public function addEmbeddedSettingsSubForm(FormBuilderInterface $builder, EmbeddedSettingsMetadata $embedded, array $options = [], ?array $groups = null): FormBuilderInterface

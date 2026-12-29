@@ -216,6 +216,27 @@ final class SettingsCloner implements SettingsClonerInterface
             return clone $data;
         }
 
+        if (is_array($data) && $parameter->isCloneable()) {
+            return $this->cloneArrayElements($data);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Clones all objects inside the given array (recursively), so that they are not shared between the original and the copy.
+     * Objects which can not be cloned are kept as they are.
+     */
+    private function cloneArrayElements(array $data): array
+    {
+        foreach ($data as $key => $element) {
+            if (is_array($element)) {
+                $data[$key] = $this->cloneArrayElements($element);
+            } elseif (is_object($element) && (new \ReflectionClass($element))->isCloneable()) { //Enums are not cloneable
+                $data[$key] = clone $element;
+            }
+        }
+
         return $data;
     }
 }

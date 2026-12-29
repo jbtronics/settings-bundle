@@ -38,7 +38,7 @@ class ParameterDataNotCloneableException extends \LogicException
             'The data of type "%s" of the property "%s" in settings class "%s" is not cloneable. Set cloneable option in the #[ParameterSettings] attribute to false, to disable cloning and implement custom cloning and merging logic for this property.',
             $dataClass->getName(),
             $parameter->getPropertyName(),
-            $dataClass->getName()
+            $parameter->getClassName()
         );
 
         parent::__construct($message, 0, $previous);

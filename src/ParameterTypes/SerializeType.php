@@ -59,9 +59,17 @@ class SerializeType implements ParameterTypeInterface
         //Allow the user to specify options for the unserialize function
         $options = [
             'allowed_classes' => $parameterMetadata->getOptions()['allowed_classes'] ?? true,
-            'max_depth' => $parameterMetadata->getOptions()['max_depth'] ?? 8,
+            'max_depth' => $parameterMetadata->getOptions()['max_depth'] ?? 4096, //The default value of PHP
         ];
 
-        return unserialize($value, $options);
+        error_clear_last();
+        $result = @unserialize($value, $options);
+
+        //unserialize() returns false on errors. Do not treat this as value, as it would overwrite the stored data on the next save
+        if ($result === false && $value !== serialize(false)) {
+            throw new \RuntimeException(sprintf('The stored value of the property "%s" could not be unserialized: %s', $parameterMetadata->getName(), error_get_last()['message'] ?? 'Unknown error'));
+        }
+
+        return $result;
     }
 }

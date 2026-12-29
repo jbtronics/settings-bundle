@@ -40,6 +40,9 @@ use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\CacheableSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EnvVarSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\SimpleSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\VersionedSettings;
+use Jbtronics\SettingsBundle\Metadata\EnvVarMode;
+use Jbtronics\SettingsBundle\Metadata\ParameterMetadata;
+use Jbtronics\SettingsBundle\ParameterTypes\StringType;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 class SettingsHydratorTest extends WebTestCase
@@ -458,5 +461,46 @@ class SettingsHydratorTest extends WebTestCase
 
         //Clear the cache
         $cacheService->invalidateData($metadata);
+    }
+
+    public function testUndoEnvVariableOverwritesMigratesOldData(): void
+    {
+        $metadata = new SettingsMetadata(
+            className: \stdClass::class,
+            parameterMetadata: [
+                new ParameterMetadata(\stdClass::class, 'param', StringType::class, false, envVar: 'ENV', envVarMode: EnvVarMode::OVERWRITE),
+            ],
+            storageAdapter: InMemoryStorageAdapter::class,
+            name: 'test',
+            version: 2,
+            migrationService: 'test',
+        );
+
+        $old = ['param' => 'old format', '$META$' => ['version' => 1]];
+
+        $storageAdapter = $this->createMock(StorageAdapterInterface::class);
+        $storageAdapter->method('load')->willReturn($old);
+        $storageAdapterRegistry = $this->createMock(StorageAdapterRegistryInterface::class);
+        $storageAdapterRegistry->method('getStorageAdapter')->willReturn($storageAdapter);
+
+        $migrationsManager = $this->createMock(MigrationsManagerInterface::class);
+        $migrationsManager->method('requireUpgrade')->willReturn(true);
+        $migrationsManager->expects($this->once())->method('performUpgrade')->with($metadata, $old)
+            ->willReturn(['param' => 'new format', '$META$' => ['version' => 2]]);
+
+        $envVarValueResolver = $this->createMock(EnvVarValueResolverInterface::class);
+        $envVarValueResolver->method('hasValue')->willReturn(true);
+
+        $hydrator = new SettingsHydrator(
+            storageAdapterRegistry: $storageAdapterRegistry,
+            parameterTypeRegistry: $this->createMock(ParameterTypeRegistryInterface::class),
+            migrationsManager: $migrationsManager,
+            envVarValueResolver: $envVarValueResolver,
+            settingsCache: $this->createMock(SettingsCacheInterface::class),
+            saveAfterMigration: false,
+        );
+
+        $this->assertSame(['param' => 'new format'],
+            $hydrator->undoEnvVariableOverwrites($metadata, ['param' => 'from env'], null));
     }
 }

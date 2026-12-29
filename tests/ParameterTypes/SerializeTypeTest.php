@@ -91,4 +91,35 @@ class SerializeTypeTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->type->convertNormalizedToPHP(1, $metadata);
     }
+
+    public function testDeeplyNestedData(): void
+    {
+        $metadata = $this->createMock(ParameterMetadata::class);
+        $metadata->method('getOptions')->willReturn([]);
+
+        $value = 'value';
+        for ($i = 0; $i < 20; $i++) {
+            $value = [$value];
+        }
+
+        $this->assertSame($value, $this->type->convertNormalizedToPHP($this->type->convertPHPToNormalized($value, $metadata), $metadata));
+    }
+
+    public function testFalseIsAValidValue(): void
+    {
+        $metadata = $this->createMock(ParameterMetadata::class);
+        $metadata->method('getOptions')->willReturn([]);
+
+        $this->assertFalse($this->type->convertNormalizedToPHP(serialize(false), $metadata));
+    }
+
+    public function testExceptionIfDataCanNotBeUnserialized(): void
+    {
+        $metadata = $this->createMock(ParameterMetadata::class);
+        $metadata->method('getOptions')->willReturn(['max_depth' => 1]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('could not be unserialized');
+        $this->type->convertNormalizedToPHP(serialize([['value']]), $metadata);
+    }
 }

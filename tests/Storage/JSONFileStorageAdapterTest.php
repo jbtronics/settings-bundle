@@ -122,4 +122,44 @@ class JSONFileStorageAdapterTest extends TestCase
         $this->service->reset();
         $this->assertEquals(['test' => 'reset'], $this->service->load('test'));
     }
+
+    /**
+     * @dataProvider symlinkDataProvider
+     */
+    public function testSaveKeepsSymlinkAndPermissions(bool $targetExists): void
+    {
+        $sharedDir = self::STORAGE_DIR . '_shared';
+        $target = $sharedDir . '/shared.json';
+        $link = self::STORAGE_DIR . '/settings.json';
+        $this->cleanStorageDir($sharedDir);
+        mkdir($sharedDir, 0777, true);
+        mkdir(self::STORAGE_DIR, 0777, true);
+
+        try {
+            symlink('../settings_test_shared/shared.json', $link);
+            if ($targetExists) {
+                file_put_contents($target, '{"old":{"a":1}}');
+                chmod($target, 0600);
+            }
+
+            $this->service->save('new', ['b' => 2]);
+
+            clearstatcache();
+            $this->assertTrue(is_link($link));
+            $this->assertEquals($targetExists ? ['old' => ['a' => 1], 'new' => ['b' => 2]] : ['new' => ['b' => 2]],
+                json_decode(file_get_contents($target), true));
+            if ($targetExists) {
+                $this->assertSame(0600, fileperms($target) & 0777);
+            }
+        } finally {
+            unlink($link);
+            $this->cleanStorageDir($sharedDir);
+        }
+    }
+
+    public static function symlinkDataProvider(): \Generator
+    {
+        yield 'existing target' => [true];
+        yield 'missing target' => [false];
+    }
 }

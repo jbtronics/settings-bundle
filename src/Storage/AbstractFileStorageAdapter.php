@@ -58,8 +58,8 @@ abstract class AbstractFileStorageAdapter implements StorageAdapterInterface, Re
         //Determine which filename to use for the given key
         $filename = $options['filename'] ?? $this->defaultFilename;
 
-        //Save the content to the file
-        $filePath = $this->getFilePath($filename);
+        //Save the content to the file. If it is a symlink, change its target, instead of replacing the symlink with a file
+        $filePath = $this->resolveSymlink($this->getFilePath($filename));
 
         $this->ensureDirectoryExists(dirname($filePath));
 
@@ -144,8 +144,18 @@ abstract class AbstractFileStorageAdapter implements StorageAdapterInterface, Re
         //Write the content to a temporary file first and then move it to the final location. The rename is atomic,
         //so concurrent readers never see a partially written file
         $tmpFilePath = $filePath . '.' . bin2hex(random_bytes(8)) . '.tmp';
+        //Keep the permissions of the existing file. Set them before writing the content, as it might contain secrets
+        $permissions = file_exists($filePath) ? fileperms($filePath) : false;
+        if ($permissions !== false && touch($tmpFilePath)) {
+            chmod($tmpFilePath, ($permissions & 0777) | 0200); //We need to be able to write to the file
+        }
+
         if (file_put_contents($tmpFilePath, $content) === false) {
             throw new \RuntimeException(sprintf('Could not write settings file "%s"', $tmpFilePath));
+        }
+
+        if ($permissions !== false) {
+            chmod($tmpFilePath, $permissions & 0777);
         }
 
         if (!rename($tmpFilePath, $filePath)) {
@@ -164,6 +174,29 @@ abstract class AbstractFileStorageAdapter implements StorageAdapterInterface, Re
         if (!is_dir($directory) && !mkdir($directory, 0777, true) && !is_dir($directory)) {
             throw new \RuntimeException(sprintf('Directory "%s" was not created', $directory));
         }
+    }
+
+    /**
+     * Returns the target, if the given path is a symlink, otherwise the path is returned unchanged.
+     */
+    private function resolveSymlink(string $filePath): string
+    {
+        if (!is_link($filePath)) {
+            return $filePath;
+        }
+
+        $target = realpath($filePath);
+        if ($target !== false) {
+            return $target;
+        }
+
+        //The target does not exist yet, so realpath() can not resolve it
+        $target = readlink($filePath);
+        if ($target === false) {
+            return $filePath;
+        }
+
+        return str_starts_with($target, '/') ? $target : dirname($filePath) . '/' . $target;
     }
 
     /**

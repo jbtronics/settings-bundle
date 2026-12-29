@@ -30,7 +30,9 @@ use Jbtronics\SettingsBundle\Manager\SettingsClonerInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsManager;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsResetterInterface;
+use Jbtronics\SettingsBundle\Tests\TestApplication\Helpers\NonCloneableClass;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Helpers\TestEnum;
+use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\CacheableSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EmbedSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\GuessableSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\MergeableSettings;
@@ -310,6 +312,7 @@ class SettingsClonerTest extends KernelTestCase
 
     public function testCreateCloneNonCloneableProperty(): void
     {
+        $this->expectExceptionMessage('in settings class "' . NonCloneableSettings::class . '"');
         $obj = new NonCloneableSettings();
 
         //A Not clonable exception must be thrown
@@ -327,5 +330,24 @@ class SettingsClonerTest extends KernelTestCase
         $this->expectException(ParameterDataNotCloneableException::class);
 
         $this->service->mergeCopy($obj1, $obj2);
+    }
+
+    public function testCreateCloneObjectsInArrays(): void
+    {
+        $settings = $this->settingsManager->get(CacheableSettings::class);
+        $nonCloneable = new NonCloneableClass();
+        $settings->array = ['date' => new \DateTime('2020-01-01'), 'nested' => [new \DateTime('2020-01-01')], 'enum' => TestEnum::BAR, 'nonCloneable' => $nonCloneable];
+
+        $clone = $this->service->createClone($settings);
+        $this->assertEquals($settings->array, $clone->array);
+
+        //Changing the objects of the clone must not affect the original
+        $clone->array['date']->modify('+1 year');
+        $clone->array['nested'][0]->modify('+1 year');
+        $this->assertSame('2020', $settings->array['date']->format('Y'));
+        $this->assertSame('2020', $settings->array['nested'][0]->format('Y'));
+
+        //Not cloneable objects are shared
+        $this->assertSame($nonCloneable, $clone->array['nonCloneable']);
     }
 }

@@ -260,6 +260,12 @@ final class SettingsHydrator implements SettingsHydratorInterface
                 $storageAdapter = $this->storageAdapterRegistry->getStorageAdapter($metadata->getStorageAdapter());
                 //Retrieve the currently saved old data from the storage adapter
                 $oldData = $storageAdapter->load($metadata->getStorageKey(), $metadata->getStorageAdapterOptions());
+
+                //The stored data can still have an old version (if save_after_migration is disabled). As the new data gets
+                //saved with the current version, the old values must be migrated too, otherwise they would never be migrated
+                if ($oldData !== null && $this->migrationsManager->requireUpgrade($metadata, $oldData)) {
+                    $oldData = $this->migrationsManager->performUpgrade($metadata, $oldData);
+                }
             }
 
             $parameterName = $parameterMetadata->getName();

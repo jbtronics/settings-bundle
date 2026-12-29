@@ -37,6 +37,11 @@ use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EmbedSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EnvVarSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\SimpleSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\ValidatableSettings;
+use Jbtronics\SettingsBundle\Proxy\LazyObjectHelper;
+use Jbtronics\SettingsBundle\Storage\InMemoryStorageAdapter;
+use Jbtronics\SettingsBundle\Tests\Fixtures\Settings\InheritedSettings;
+use Jbtronics\SettingsBundle\Tests\Fixtures\Settings\InheritedSettingsParent;
+use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\DateTimeSettings;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\DataCollector\ValidatorDataCollector;
 
@@ -451,5 +456,36 @@ class SettingsManagerTest extends KernelTestCase
 
         //Merge the copy into the settings
         $this->service->mergeTemporaryCopy($copy);
+    }
+
+    public function testGetByNameEqualToPHPClass(): void
+    {
+        $settings = $this->service->get('datetime');
+        $this->assertInstanceOf(DateTimeSettings::class, $settings);
+        $this->assertSame($settings, $this->service->get(DateTimeSettings::class));
+    }
+
+    public function testIsEnvVarOverwrittenWithInheritedProperty(): void
+    {
+        //Properties of the parent class belong to the settings class too
+        $this->assertFalse($this->service->isEnvVarOverwritten(InheritedSettings::class,
+            new \ReflectionProperty(InheritedSettingsParent::class, 'parentPrivate')));
+
+        //But not if they were redeclared
+        $this->expectException(\InvalidArgumentException::class);
+        $this->service->isEnvVarOverwritten(InheritedSettings::class,
+            new \ReflectionProperty(InheritedSettingsParent::class, 'redeclared'));
+    }
+
+    public function testSaveSkipsUninitializedEmbeddedsWithConstraints(): void
+    {
+        $settings = $this->service->get(EmbedSettings::class);
+        $settings->circularSettings->bool = false;
+
+        $this->service->save($settings);
+
+        //The validator must not cause the untouched settings to be initialized and saved
+        $this->assertNull(self::getContainer()->get(InMemoryStorageAdapter::class)->load('test234'));
+        $this->assertTrue(LazyObjectHelper::isUninitializedLazyObject($settings->circularSettings->validatableSettings));
     }
 }

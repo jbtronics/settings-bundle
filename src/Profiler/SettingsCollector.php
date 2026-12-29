@@ -25,6 +25,7 @@
 
 namespace Jbtronics\SettingsBundle\Profiler;
 
+use Jbtronics\SettingsBundle\Helper\PropertyAccessHelper;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsRegistryInterface;
 use Jbtronics\SettingsBundle\Metadata\MetadataManagerInterface;
@@ -107,8 +108,7 @@ final class SettingsCollector extends AbstractDataCollector
      */
     public function getSettingsParameterValue(string $class, string $propertyName): mixed
     {
-        //Retrieve the private value via reflection
-        $reflectionClass = new \ReflectionClass($class);
-        return $reflectionClass->getProperty($propertyName)->getValue($this->data['settings'][$class]);
+        //Retrieve the private value via reflection (the property can also be a private property of a parent class)
+        return PropertyAccessHelper::getProperty($this->data['settings'][$class], $propertyName);
     }
 }

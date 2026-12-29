@@ -34,6 +34,7 @@ use Jbtronics\SettingsBundle\Metadata\MetadataManagerInterface;
 use Jbtronics\SettingsBundle\ParameterTypes\StringType;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Helpers\TestEnum;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\CircularEmbedSettings;
+use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\DateTimeSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EmbedSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EnvVarSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\GuessableSettings;
@@ -224,5 +225,11 @@ class MetadataManagerTest extends KernelTestCase
 
         $this->assertTrue($metadata->getParameter('dateTime1')->isCloneable());
         $this->assertFalse($metadata->getParameter('dateTime2')->isCloneable());
+    }
+
+    public function testSettingsNameEqualToPHPClass(): void
+    {
+        $this->assertTrue($this->metadataManager->isSettingsClass('datetime'));
+        $this->assertSame(DateTimeSettings::class, $this->metadataManager->getSettingsMetadata('datetime')->getClassName());
     }
 }

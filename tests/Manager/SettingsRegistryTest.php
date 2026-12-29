@@ -39,6 +39,7 @@ use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\VersionedSettings;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\NullAdapter;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\CircularEmbedSettings;
+use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\DateTimeSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EmbedSettings;
 
 //Fixtures for the default name generation
@@ -71,6 +72,7 @@ class SettingsRegistryTest extends TestCase
         );
 
         $this->assertEquals([
+            'datetime' => DateTimeSettings::class,
             'simple' => SimpleSettings::class,
             'test234' => ValidatableSettings::class,
             'guessable' => GuessableSettings::class,

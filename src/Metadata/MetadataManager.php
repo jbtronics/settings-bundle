@@ -64,13 +64,29 @@ final class MetadataManager implements MetadataManagerInterface
         $this->typeResolver = $typeResolver ?? TypeResolver::create();
     }
 
+    /**
+     * Resolves the given class name or settings name to a class name.
+     */
+    private function resolveClassName(string $classOrName): string
+    {
+        if (!class_exists($classOrName)) {
+            return $this->settingsRegistry->getSettingsClassByName($classOrName);
+        }
+
+        if ($this->metadataDriver->isSettingsClass($classOrName)) {
+            return $classOrName;
+        }
+
+        //The name of a settings class can be the same as an unrelated class (e.g. "locale" and PHP's Locale class)
+        return $this->settingsRegistry->getSettingsClasses()[$classOrName] ?? $classOrName;
+    }
+
     public function isSettingsClass(string|object $className): bool
     {
         if (is_object($className)) {
             $className = ProxyClassNameHelper::resolveEffectiveClass($className);
-        } elseif (!class_exists($className)) {
-            //If the given name is not a class name, try to resolve the name via SettingsRegistry
-            $className = $this->settingsRegistry->getSettingsClassByName($className);
+        } else {
+            $className = $this->resolveClassName($className);
         }
 
         return $this->metadataDriver->isSettingsClass($className);
@@ -80,8 +96,8 @@ final class MetadataManager implements MetadataManagerInterface
     {
         if (is_object($className)) {
             $className = ProxyClassNameHelper::resolveEffectiveClass($className);
-        } elseif (!class_exists($className)) { //If the given name is not a class name, try to resolve the name via SettingsRegistry
-            $className = $this->settingsRegistry->getSettingsClassByName($className);
+        } elseif (!isset($this->metadata_cache[$className])) {
+            $className = $this->resolveClassName($className);
         }
 
         //Check if the metadata for the given class is already cached.

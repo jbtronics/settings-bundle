@@ -33,6 +33,7 @@ use Jbtronics\SettingsBundle\Manager\SettingsRegistryInterface;
 use Jbtronics\SettingsBundle\Metadata\MetadataManagerInterface;
 use Jbtronics\SettingsBundle\Metadata\SettingsMetadata;
 use Jbtronics\SettingsBundle\Profiler\SettingsCollector;
+use Jbtronics\SettingsBundle\Tests\Fixtures\Settings\InheritedSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EmbedSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\SimpleSettings;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -128,5 +129,16 @@ class SettingsCollectorTest extends KernelTestCase
 
         $this->assertSame($this->collector->getSettingsClasses(), $unserialized->getSettingsClasses());
         $this->assertEquals(array_keys($this->collector->getSettingsMetadata()), array_keys($unserialized->getSettingsMetadata()));
+    }
+
+    public function testGetSettingsParameterValueOfPrivateParentProperty(): void
+    {
+        $registry = $this->createMock(SettingsRegistryInterface::class);
+        $registry->method('getSettingsClasses')->willReturn(['inherited' => InheritedSettings::class]);
+        $collector = new SettingsCollector($registry, self::getContainer()->get(MetadataManagerInterface::class), $this->settingsManager);
+
+        $collector->collect(new Request(), new Response());
+
+        $this->assertSame('', $collector->getSettingsParameterValue(InheritedSettings::class, 'parentPrivate'));
     }
 }

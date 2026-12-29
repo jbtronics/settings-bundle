@@ -75,15 +75,8 @@ class MigrateEnvToSettingsCommand extends Command
             //If the user wants to migrate all settings, we just use the settings registry to get all settings
             $settingsToMigrate = array_map($this->metadataManager->getSettingsMetadata(...), $this->settingsRegistry->getSettingsClasses());
         } else if ($settingArg = $input->getArgument('settings')) {
-            //Check if the setting is a class
-            if (class_exists($settingArg)) {
-                $settingsClass = $settingArg;
-            } else { //Otherwise try to resolve a settings name to a class
-                $settingsClass = $this->settingsRegistry->getSettingsClassByName($settingArg);
-            }
-
-            //Retrieve the settings metadata for the given class
-            $settingsToMigrate[] = $this->metadataManager->getSettingsMetadata($settingsClass);
+            //Retrieve the settings metadata for the given class or settings name
+            $settingsToMigrate[] = $this->metadataManager->getSettingsMetadata($settingArg);
         } else { //Ask the user to choose a setting
             $availableSettings =  $settingsToMigrate = array_map($this->metadataManager->getSettingsMetadata(...), $this->settingsRegistry->getSettingsClasses());
             $settingsToMigrate = $this->settingsSelect($availableSettings, $io);

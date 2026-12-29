@@ -62,6 +62,10 @@ final class SettingsManager implements SettingsManagerInterface, ResetInterface
         //If not a class name is given, try to resolve the name via SettingsRegistry
         if (!class_exists($settingsClass)) {
             $settingsClass = $this->settingsRegistry->getSettingsClassByName($settingsClass);
+        } elseif (!str_contains($settingsClass, '\\')) {
+            //The name of a settings class can be the same as a global class (e.g. "locale" and PHP's Locale class).
+            //The metadata manager can distinguish them
+            $settingsClass = $this->metadataManager->getSettingsMetadata($settingsClass)->getClassName();
         }
 
         //Check if the settings class is already in memory
@@ -188,6 +192,11 @@ final class SettingsManager implements SettingsManagerInterface, ResetInterface
         //Ensure that the classes are unique
         $classesToSave = array_unique($classesToSave);
 
+        //If the settings class is a proxy and was not yet initialized, we do not need to save it as it was not changed.
+        //This must be checked before the validation, as the validator initializes the proxies
+        $classesToSave = array_filter($classesToSave,
+            fn (string $class): bool => !LazyObjectHelper::isUninitializedLazyObject($this->get($class, true)));
+
         $errors = [];
 
         //Ensure that the classes are all valid
@@ -208,11 +217,6 @@ final class SettingsManager implements SettingsManagerInterface, ResetInterface
         //Otherwise persist the settings
         foreach ($classesToSave as $class) {
             $instance = $this->get($class, true);
-
-            //If the settings class is a proxy and was not yet initialized, we do not need to save it as it was not changed
-            if (LazyObjectHelper::isUninitializedLazyObject($instance)) {
-                continue;
-            }
 
             $this->settingsHydrator->persist($instance, $this->metadataManager->getSettingsMetadata($class));
         }
@@ -265,7 +269,8 @@ final class SettingsManager implements SettingsManagerInterface, ResetInterface
             }
         } elseif ($property instanceof \ReflectionProperty) {
             //Ensure that the property is part of the settings class
-            if ($property->getDeclaringClass()->getName() !== $settingsMetadata->getClassName()) {
+            //The property can also be declared in a parent class
+            if (!$this->isPropertyOfClass($property, $settingsMetadata->getClassName())) {
                 throw new \InvalidArgumentException(sprintf('The property "%s" is not part of the settings class "%s".',
                     $property->getName(), $settingsMetadata->getClassName()));
             }
@@ -283,6 +288,18 @@ final class SettingsManager implements SettingsManagerInterface, ResetInterface
 
         //Otherwise we assume that the hydrator has overwritten the property, when the env var is set
         return $this->envVarValueResolver->hasValue($property);
+    }
+
+    private function isPropertyOfClass(\ReflectionProperty $property, string $class): bool
+    {
+        $declaringClass = $property->getDeclaringClass()->getName();
+        if (!is_a($class, $declaringClass, true)) {
+            return false;
+        }
+
+        //Ensure that the property was not redeclared by a child class
+        return PropertyAccessHelper::getAccessibleReflectionProperty($class, $property->getName())
+                ->getDeclaringClass()->getName() === $declaringClass;
     }
 
     public function createTemporaryCopy(object|string $settings): object

@@ -215,6 +215,32 @@ class SettingsResetterTest extends KernelTestCase
         $this->assertSame(42, $settings->value2);
     }
 
+    public function testNewInstanceNullablePropertyWithoutDefault(): void
+    {
+        $class = new class {
+            public ?string $nullable;
+            public ?string $withDefault = 'default';
+            public string $notNullable;
+        };
+
+        $metadata = new SettingsMetadata(
+            className: $class::class,
+            parameterMetadata: [
+                new ParameterMetadata(className: $class::class, propertyName: 'nullable', type: StringType::class, nullable: true),
+                new ParameterMetadata(className: $class::class, propertyName: 'withDefault', type: StringType::class, nullable: true),
+                new ParameterMetadata(className: $class::class, propertyName: 'notNullable', type: StringType::class, nullable: false),
+            ],
+            storageAdapter: InMemoryStorageAdapter::class,
+            name: 'test',
+        );
+
+        $settings = $this->service->newInstance($metadata);
+
+        $this->assertNull($settings->nullable);
+        $this->assertSame('default', $settings->withDefault);
+        $this->assertFalse((new \ReflectionProperty($settings, 'notNullable'))->isInitialized($settings));
+    }
+
     public function testEnvVarsApplied(): void
     {
         //Set the environment variables

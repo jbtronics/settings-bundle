@@ -123,6 +123,14 @@ final class SettingsResetter implements SettingsResetterInterface
         $reflectionClass = new \ReflectionClass($metadata->getClassName());
         $instance = $reflectionClass->newInstanceWithoutConstructor();
 
+        //Nullable properties without a default value are uninitialized. Set them to null, like resetSettings() does
+        foreach ($metadata->getParameters() as $parameterMetadata) {
+            $property = PropertyAccessHelper::getAccessibleReflectionProperty($instance, $parameterMetadata->getPropertyName());
+            if (!$property->isInitialized($instance) && $property->getType()?->allowsNull()) {
+                $property->setValue($instance, null);
+            }
+        }
+
         //And initialize the instance
         return $this->initializeInstance($metadata, $instance);
     }

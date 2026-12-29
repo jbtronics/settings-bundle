@@ -99,6 +99,11 @@ final class Autoloader
                 $notFoundCallback($proxyDir, $proxyNamespace, $className);
             }
 
+            //The callback might not be able to generate the file (e.g. if the original class does not exist anymore)
+            if (!file_exists($file)) {
+                return;
+            }
+
             require $file;
         };
 

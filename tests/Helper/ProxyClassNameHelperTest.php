@@ -38,4 +38,11 @@ class ProxyClassNameHelperTest extends TestCase
 
         $this->assertSame(SimpleSettings::class, ProxyClassNameHelper::resolveEffectiveClass($proxy));
     }
+
+    public function testResolveSettingsClassFromProxyName(): void
+    {
+        $this->assertSame(SimpleSettings::class,
+            ProxyClassNameHelper::resolveSettingsClassFromProxyName('My\Proxies\__JB__\\' . SimpleSettings::class, 'My\Proxies'));
+        $this->assertNull(ProxyClassNameHelper::resolveSettingsClassFromProxyName('My\Proxies\Other', 'My\Proxies'));
+    }
 }

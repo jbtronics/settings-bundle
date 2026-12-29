@@ -29,6 +29,7 @@ use Closure;
 use Jbtronics\SettingsBundle\DependencyInjection\JbtronicsSettingsExtension;
 use Jbtronics\SettingsBundle\DependencyInjection\ConfigureInjectableSettingsPass;
 use Jbtronics\SettingsBundle\DependencyInjection\TagSettingsPass;
+use Jbtronics\SettingsBundle\Helper\ProxyClassNameHelper;
 use Jbtronics\SettingsBundle\Proxy\Autoloader;
 use Jbtronics\SettingsBundle\Proxy\ProxyFactoryInterface;
 use Jbtronics\SettingsBundle\Settings\Settings;
@@ -93,7 +94,11 @@ final class JbtronicsSettingsBundle extends AbstractBundle
         $proxyFactory = $this->container->get('jbtronics.settings.proxy_factory');
 
         $proxyGeneratorCallback = static function ($proxyDir, $proxyNamespace, $class) use ($proxyFactory): void {
-            $proxyFactory->generateProxyClassFiles([$class]);
+            //We get the name of the proxy class here, but need the settings class to generate the proxy
+            $settingsClass = ProxyClassNameHelper::resolveSettingsClassFromProxyName($class, $proxyNamespace);
+            if ($settingsClass !== null && class_exists($settingsClass)) {
+                $proxyFactory->generateProxyClassFiles([$settingsClass]);
+            }
         };
 
         $this->autoloader = Autoloader::register($proxyDir, $proxyNamespace, $proxyGeneratorCallback);

@@ -52,4 +52,17 @@ class ProxyClassNameHelper
         //Otherwise we can just return the class
         return get_class($obj);
     }
+
+    /**
+     * Resolves the name of a generated proxy class to the name of the settings class, without loading the proxy class.
+     * @param  string  $proxyClass The class name of the proxy
+     * @param  string  $proxyNamespace The namespace in which the proxies are generated
+     * @return string|null The name of the settings class, or null if the given class is not a settings proxy
+     */
+    public static function resolveSettingsClassFromProxyName(string $proxyClass, string $proxyNamespace): ?string
+    {
+        $prefix = trim($proxyNamespace, '\\') . '\\' . SettingsProxyInterface::MARKER . '\\';
+
+        return str_starts_with($proxyClass, $prefix) ? substr($proxyClass, strlen($prefix)) : null;
+    }
 }

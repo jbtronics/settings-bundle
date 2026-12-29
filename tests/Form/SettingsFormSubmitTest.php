@@ -123,6 +123,20 @@ class SettingsFormSubmitTest extends KernelTestCase
     }
 
     /**
+     * Unmapped fields are never written to the settings object, so an empty value must not cause an error
+     */
+    public function testEmptyValueForUnmappedField(): void
+    {
+        $settings = $this->settingsManager->createTemporaryCopy(SimpleSettings::class);
+        $form = $this->createValue1Form($settings, formOptions: ['mapped' => false, 'required' => false]);
+
+        $form->submit(['value1' => '']);
+
+        $this->assertTrue($form->isValid());
+        $this->assertSame('default', $settings->getValue1());
+    }
+
+    /**
      * Form types can convert null to a valid value with their own model transformers
      */
     public function testModelTransformerOfFormTypeIsAppliedFirst(): void

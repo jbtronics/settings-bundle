@@ -81,4 +81,13 @@ class EnumTypeTest extends TestCase
 
         $this->assertEquals(['class' => TestEnum::class], $resolver->resolve());
     }
+
+    public function testConvertNormalizedToPHPNumericString(): void
+    {
+        $metadata = $this->createMock(ParameterMetadata::class);
+        $metadata->method('getOptions')->willReturn(['class' => TestEnum::class]);
+
+        //Values from environment variables are always strings
+        $this->assertSame(TestEnum::BAR, $this->enumType->convertNormalizedToPHP('2', $metadata));
+    }
 }

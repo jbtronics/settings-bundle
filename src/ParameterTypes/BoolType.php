@@ -50,6 +50,11 @@ final class BoolType implements ParameterTypeInterface, ParameterTypeWithFormDef
             return null;
         }
 
+        //Strings like "false" or "off" (e.g. from environment variables) would be true, if they were just casted
+        if (is_string($value)) {
+            return filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? (bool) $value;
+        }
+
         return (bool) $value;
     }
 

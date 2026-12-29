@@ -80,6 +80,14 @@ final class EnumType implements ParameterTypeInterface, ParameterTypeWithFormDef
             throw new \LogicException(sprintf('The enum "%s" must be a backed enum!', $class));
         }
 
+        //from() is strict about the type, but environment variables are always strings
+        $backingType = (string) (new \ReflectionEnum($class))->getBackingType();
+        if ($backingType === 'int' && is_string($value) && filter_var($value, FILTER_VALIDATE_INT) !== false) {
+            $value = (int) $value;
+        } elseif ($backingType === 'string' && is_int($value)) {
+            $value = (string) $value;
+        }
+
         //Convert the value to a backed enum
         return $class::from($value);
     }

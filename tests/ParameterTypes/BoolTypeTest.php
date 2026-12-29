@@ -91,4 +91,16 @@ class BoolTypeTest extends TestCase
 
         $this->assertEquals(['required' => false], $resolver->resolve());
     }
+
+    public function testConvertNormalizedToPHPStrings(): void
+    {
+        $metadata = $this->createMock(ParameterMetadata::class);
+
+        foreach (['false', 'FALSE', 'off', 'no', ''] as $value) {
+            $this->assertFalse($this->boolType->convertNormalizedToPHP($value, $metadata), $value);
+        }
+        foreach (['true', 'on', 'yes', '2', 'something'] as $value) {
+            $this->assertTrue($this->boolType->convertNormalizedToPHP($value, $metadata), $value);
+        }
+    }
 }

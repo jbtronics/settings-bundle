@@ -29,8 +29,8 @@ declare(strict_types=1);
 namespace Jbtronics\SettingsBundle\Migrations;
 
 use Jbtronics\SettingsBundle\Exception\SettingsNotValidException;
+use Jbtronics\SettingsBundle\Manager\EnvVarValueResolverInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsHydratorInterface;
-use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsResetterInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsValidatorInterface;
 use Jbtronics\SettingsBundle\Metadata\MetadataManagerInterface;
@@ -40,7 +40,7 @@ final class EnvVarToSettingsMigrator implements EnvVarToSettingsMigratorInterfac
 {
     public function __construct(
         private readonly MetadataManagerInterface $metadataManager,
-        private readonly SettingsManagerInterface $settingsManager,
+        private readonly EnvVarValueResolverInterface $envVarValueResolver,
         private readonly SettingsResetterInterface $settingsResetter,
         private readonly SettingsHydratorInterface $envVarHydrator,
         private readonly SettingsValidatorInterface $settingsValidator,
@@ -81,9 +81,10 @@ final class EnvVarToSettingsMigrator implements EnvVarToSettingsMigratorInterfac
 
         $result = [];
 
-        //Iterate over each settings parameter and check if it is overwritten by an environment variable
+        //Iterate over each settings parameter and check if its environment variable is set. The mode does not matter, as all
+        //parameters are stored, and the environment variables (including the ones with INITIAL mode) have no effect afterwards
         foreach ($settingsMetadata->getParameters() as $parameter) {
-            if (!$this->settingsManager->isEnvVarOverwritten($settingsMetadata->getClassName(), $parameter))
+            if (!$this->envVarValueResolver->hasValue($parameter))
             {
                 continue;
             }

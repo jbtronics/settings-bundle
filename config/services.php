@@ -304,7 +304,7 @@ return static function (ContainerConfigurator $container) {
     \Jbtronics\SettingsBundle\Migrations\EnvVarToSettingsMigrator::class)
         ->args([
             '$metadataManager' => service('jbtronics.settings.metadata_manager'),
-            '$settingsManager' => service('jbtronics.settings.settings_manager'),
+            '$envVarValueResolver' => service('jbtronics.settings.env_var_value_resolver'),
             '$settingsResetter' => service('jbtronics.settings.settings_resetter'),
             '$envVarHydrator' => service('jbtronics.settings.settings_hydrator.env_persister'),
             '$settingsValidator' => service('jbtronics.settings.settings_validator'),

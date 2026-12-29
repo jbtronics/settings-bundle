@@ -213,4 +213,16 @@ class EnvVarToSettingsMigratorTest extends KernelTestCase
         //Unset the environment variable to avoid side effects
         unset($_ENV['ENV_VALUE5']);
     }
+
+    public function testGetAffectedEnvVarsInitialMode(): void
+    {
+        $_ENV['ENV_VALUE1'] = 'initial';
+
+        try {
+            //Env vars with INITIAL mode are migrated too
+            $this->assertContains('ENV_VALUE1', $this->service->getAffectedEnvVars(EnvVarSettings::class));
+        } finally {
+            unset($_ENV['ENV_VALUE1']);
+        }
+    }
 }

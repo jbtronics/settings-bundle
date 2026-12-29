@@ -74,4 +74,31 @@ class ProxyFactoryTest extends KernelTestCase
         $this->assertEquals('Initialized', $proxy->getValue1());
         $this->assertTrue(LazyObjectTestHelper::isLazyObjectInitialized($proxy));
     }
+
+    /**
+     * The proxy class must not be loaded yet, so this needs its own process
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testAutoloaderGeneratesMissingProxyFile(): void
+    {
+        if (PHP_VERSION_ID >= 80400) {
+            $this->markTestSkipped('No proxy classes are needed on PHP 8.4 and higher.');
+        }
+
+        $proxyClass = $this->proxyFactory->getProxyClassName(SimpleSettings::class);
+        $proxyFile = $this->proxyFactory->getProxyFilename(SimpleSettings::class);
+        if (file_exists($proxyFile)) {
+            unlink($proxyFile);
+        }
+        $this->assertFalse(class_exists($proxyClass, false));
+
+        //This happens for example, when a proxy object is unserialized
+        $this->assertTrue(class_exists($proxyClass));
+        $this->assertFileExists($proxyFile);
+        $this->assertTrue(is_a($proxyClass, SimpleSettings::class, true));
+
+        //Classes which can not be generated must not cause an error
+        $this->assertFalse(class_exists($proxyClass . 'NotExisting'));
+    }
 }

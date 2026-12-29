@@ -26,6 +26,7 @@
 namespace Jbtronics\SettingsBundle\Tests\Migrations;
 
 use Jbtronics\SettingsBundle\Exception\SettingsNotValidException;
+use Jbtronics\SettingsBundle\Manager\SettingsCacheInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsHydratorInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use Jbtronics\SettingsBundle\Metadata\MetadataManagerInterface;
@@ -115,6 +116,32 @@ class EnvVarToSettingsMigratorTest extends KernelTestCase
         //Unset the environment variable to avoid side effects
         unset($_ENV['ENV_VALUE2']);
         unset($_ENV['ENV_VALUE3']);
+    }
+
+    public function testMigrateInvalidatesCache(): void
+    {
+        $cache = self::getContainer()->get(SettingsCacheInterface::class);
+        $metadata = $this->metadataManager->getSettingsMetadata(CacheableSettings::class);
+        $cache->invalidateData($metadata);
+
+        try {
+            //Create a cache item for the state without env var
+            $settings = new CacheableSettings();
+            $settings->string = 'stored';
+            $this->settingsHydrator->persist($settings, $metadata);
+
+            $_ENV['ENV_VALUE2'] = 'from env';
+            $this->service->migrate(CacheableSettings::class);
+
+            //After the env var was removed, the migrated value must be used, not the outdated cache item
+            unset($_ENV['ENV_VALUE2']);
+            $loaded = new CacheableSettings();
+            $this->settingsHydrator->hydrate($loaded, $metadata);
+            $this->assertSame('from env', $loaded->string);
+        } finally {
+            unset($_ENV['ENV_VALUE2']);
+            $cache->invalidateData($metadata);
+        }
     }
 
     public function noChangeMigrateDataProvider(): array

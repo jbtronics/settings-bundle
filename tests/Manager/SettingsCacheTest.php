@@ -211,6 +211,33 @@ class SettingsCacheTest extends KernelTestCase
         $this->settingsCache->invalidateData($metadata);
     }
 
+    public function testInvalidateDataAffectsAllEnvVarValues(): void
+    {
+        $metadata = $this->metadataManager->getSettingsMetadata(CacheableSettings::class);
+        $simpleMetadata = $this->metadataManager->getSettingsMetadata(SimpleSettings::class);
+        $this->settingsCache->setData($simpleMetadata, new SimpleSettings());
+
+        try {
+            $_ENV['ENV_VALUE2'] = 'first';
+            $this->settingsCache->setData($metadata, new CacheableSettings());
+
+            $_ENV['ENV_VALUE2'] = 'second';
+            $this->settingsCache->setData($metadata, new CacheableSettings());
+            $this->settingsCache->invalidateData($metadata);
+            $this->assertFalse($this->settingsCache->hasData($metadata));
+
+            //The item for the other env var value must be invalidated too
+            $_ENV['ENV_VALUE2'] = 'first';
+            $this->assertFalse($this->settingsCache->hasData($metadata));
+
+            //But other settings classes must not be affected
+            $this->assertTrue($this->settingsCache->hasData($simpleMetadata));
+        } finally {
+            unset($_ENV['ENV_VALUE2']);
+            $this->settingsCache->invalidateAll();
+        }
+    }
+
     public function testInvalidateAll(): void
     {
         $simpleMetadata = $this->metadataManager->getSettingsMetadata(SimpleSettings::class);

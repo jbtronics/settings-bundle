@@ -40,8 +40,10 @@ use Symfony\Contracts\Cache\ItemInterface;
  */
 final class SettingsCache implements SettingsCacheInterface
 {
-    private const CACHE_KEY_PREFIX = 'jbtronics_settings_';
+    //The version in the prefix must be increased, if the format or the tags of the cache items change
+    private const CACHE_KEY_PREFIX = 'jbtronics_settings_v2_';
     private const CACHE_TAG = 'jbtronics_settings_cached_data';
+    private const CACHE_CLASS_TAG_PREFIX = 'jbtronics_settings_class_';
 
     public function __construct(
         private readonly TagAwareAdapterInterface $cache,
@@ -91,7 +93,7 @@ final class SettingsCache implements SettingsCacheInterface
     {
         $item = $this->getCacheItem($settings);
         $item->set($this->toCacheableRepresentation($settings, $value));
-        $item->tag(self::CACHE_TAG);
+        $item->tag([self::CACHE_TAG, $this->getClassTag($settings)]);
         //Set the TTL if it is greater than 0
         if ($this->ttl > 0) {
             $item->expiresAfter($this->ttl);
@@ -101,7 +103,15 @@ final class SettingsCache implements SettingsCacheInterface
 
     public function invalidateData(SettingsMetadata $settings): void
     {
-        $this->cache->deleteItem($this->getCacheKey($settings));
+        //There can be multiple cache items per settings class (one for each combination of env var values), and all of them
+        //contain data from the storage. So we have to invalidate all of them, not only the one for the current env vars
+        $this->cache->invalidateTags([$this->getClassTag($settings)]);
+    }
+
+    private function getClassTag(SettingsMetadata $settings): string
+    {
+        //Hash the class name, as backslashes are not allowed in cache tags
+        return self::CACHE_CLASS_TAG_PREFIX . hash('xxh3', $settings->getClassName());
     }
 
     private function getCacheItem(SettingsMetadata $settings): ItemInterface

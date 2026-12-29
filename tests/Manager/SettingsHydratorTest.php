@@ -361,6 +361,34 @@ class SettingsHydratorTest extends WebTestCase
         unset($_ENV['ENV_VALUE1'], $_ENV['ENV_VALUE2'], $_ENV['ENV_VALUE3'], $_ENV['ENV_VALUE4']);
     }
 
+    public function testPersistInvalidatesCacheForOtherEnvVarValues(): void
+    {
+        $cacheService = self::getContainer()->get(SettingsCacheInterface::class);
+        $metadata = $this->schemaManager->getSettingsMetadata(CacheableSettings::class);
+        $cacheService->invalidateData($metadata);
+
+        try {
+            //Create a cache item for the state without env var
+            $settings = new CacheableSettings();
+            $settings->array = ['old'];
+            $this->service->persist($settings, $metadata);
+
+            //Change the settings, while the env var is set
+            $_ENV['ENV_VALUE2'] = 'env';
+            $settings->array = ['new'];
+            $this->service->persist($settings, $metadata);
+
+            //Without the env var, the new data must be loaded, not the outdated cache item
+            unset($_ENV['ENV_VALUE2']);
+            $loaded = new CacheableSettings();
+            $this->service->hydrate($loaded, $metadata);
+            $this->assertSame(['new'], $loaded->array);
+        } finally {
+            unset($_ENV['ENV_VALUE2']);
+            $cacheService->invalidateData($metadata);
+        }
+    }
+
     public function testCacheing(): void
     {
         $_ENV['ENV_VALUE1'] = "false";

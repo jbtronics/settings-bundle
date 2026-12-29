@@ -124,9 +124,15 @@ final class SettingsHydrator implements SettingsHydratorInterface
         //Persist the normalized representation to the storage adapter.
         $storageAdapter->save($metadata->getStorageKey(), $normalizedRepresentation, $metadata->getStorageAdapterOptions());
 
-        //Persist the normalized representation to the cache, if the settings object is cacheable.
-        if ($this->cacheEnabled && $metadata->isCacheable()) {
-            $this->settingsCache->setData($metadata, $settings);
+        if ($metadata->isCacheable()) {
+            //The stored data has changed, so all existing cache items are outdated, including the ones for other values of
+            //the env vars. This must also happen if this hydrator does not use the cache itself (cacheEnabled is false)
+            $this->settingsCache->invalidateData($metadata);
+
+            //Write the current data to the cache
+            if ($this->cacheEnabled) {
+                $this->settingsCache->setData($metadata, $settings);
+            }
         }
 
         //Return the settings object.

@@ -78,7 +78,7 @@ interface SettingsCacheInterface
     public function setData(SettingsMetadata $settings, object $value): void;
 
     /**
-     * Invalidates/remove the cached data for the given settings object.
+     * Invalidates/remove the cached data for the given settings object (for all values of the environment variables).
      * Afterward, hasData() will return false for the given settings object.
      * @param  SettingsMetadata  $settings
      * @return void

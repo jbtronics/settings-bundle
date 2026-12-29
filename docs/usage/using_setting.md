@@ -161,13 +161,34 @@ $settingsManager->save($settings);
 
 ### Customizing the clone and merge behavior
 
-By default, all objects in the settings parameters are cloned during the creation and merging of temporary copies to get a truly independent copy of the settings instance. If an object is not cloneable, you can specifiy the `cloneable: false` option on the settings parameter attribute to disable cloning for this parameter. In this case the object will be copied by reference. You can customize the cloning behavior like described below:
+By default, all objects in the settings parameters are cloned during the creation and merging of temporary copies to get an independent copy of the settings instance. If an object is not cloneable, you can specifiy the `cloneable: false` option on the settings parameter attribute to disable cloning for this parameter. In this case the object will be copied by reference. You can customize the cloning behavior like described below:
 
 ```php
 //This object does not get cloned, but passed by reference to the temporary copy
 #[SettingsParameter(cloneable: false)]
 private NonCloneableObject $nonCloneableObject;
 ```
+
+The objects are cloned with PHP's `clone` operator, which only creates a shallow copy. If a parameter contains an object, which itself contains other mutable objects, these inner objects are still shared between the temporary copy and the original settings. Changing them on the temporary copy would directly affect the original settings, even before the copy is merged. To avoid this, use immutable objects (e.g. `\DateTimeImmutable`), or implement the `__clone()` method in your class to clone the inner objects too:
+
+```php
+class DateRange
+{
+    public function __construct(
+        public \DateTime $start,
+        public \DateTime $end,
+    ) {
+    }
+
+    public function __clone(): void
+    {
+        $this->start = clone $this->start;
+        $this->end = clone $this->end;
+    }
+}
+```
+
+Objects inside of arrays are cloned the same way. The only difference is that objects in arrays, which are not cloneable, are shared instead of causing an exception.
 
 If you want to customize the cloning and merging behavior even more you can implement the `CloneAndMergeAwareSettingsInterface` in your settings class. This interface provides an `afterSettingsClone()` method, which is called on the *clone* after the default cloning logic is applied. This method can be used to customize the cloning behavior of the settings instance. The `afterSettingsMerge()` method is called on the original settings instance after the default merging logic is applied. This method can be used to customize the merging behavior of the settings instance.
 

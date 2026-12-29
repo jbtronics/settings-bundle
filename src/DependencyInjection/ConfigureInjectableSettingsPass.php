@@ -47,8 +47,10 @@ final class ConfigureInjectableSettingsPass implements CompilerPassInterface
     public function process(ContainerBuilder $container): void
     {
         if (method_exists($container, 'findTaggedResourceIds')) { //Symfony 7.3+
-            foreach ($container->findTaggedResourceIds(JbtronicsSettingsExtension::RESSOURCE_TAG_SETTINGS) as $id => $tagAttr) {
-                $injectable = $tagAttr['injectable'] ?? true;
+            foreach ($container->findTaggedResourceIds(JbtronicsSettingsExtension::RESSOURCE_TAG_SETTINGS) as $id => $tags) {
+                //The tag can exist multiple times, if the class is configured by attribute and by YAML. The attribute comes
+                //first and has priority, like in the ChainDriver
+                $injectable = $tags[0]['injectable'] ?? true;
 
                 //If the settings is not marked as injectable, skip it
                 if (!$injectable) {

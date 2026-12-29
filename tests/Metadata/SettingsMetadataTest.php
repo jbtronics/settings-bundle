@@ -570,4 +570,15 @@ class SettingsMetadataTest extends TestCase
                 sprintf('The schema hash must change for: %s', $description));
         }
     }
+
+    public function testDuplicateParameterName(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The parameter name "same" is used by multiple properties ("property1" and "property2")');
+
+        $this->createSchemaHashMetadata(parameters: [
+            new ParameterMetadata(self::class, 'property1', IntType::class, nullable: false, name: 'same'),
+            new ParameterMetadata(self::class, 'property2', IntType::class, nullable: false, name: 'same'),
+        ]);
+    }
 }

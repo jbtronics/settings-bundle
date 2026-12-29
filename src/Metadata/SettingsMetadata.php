@@ -127,6 +127,12 @@ class SettingsMetadata
         $byGroups = [];
 
         foreach ($parameterMetadata as $parameterMetadatum) {
+            //Otherwise one of the parameters would be silently ignored and never be saved
+            if (isset($byName[$parameterMetadatum->getName()])) {
+                throw new \LogicException(sprintf('The parameter name "%s" is used by multiple properties ("%s" and "%s") in the settings class "%s". The name of each parameter must be unique!',
+                    $parameterMetadatum->getName(), $byName[$parameterMetadatum->getName()]->getPropertyName(), $parameterMetadatum->getPropertyName(), $this->className));
+            }
+
             $byName[$parameterMetadatum->getName()] = $parameterMetadatum;
             $byPropertyName[$parameterMetadatum->getPropertyName()] = $parameterMetadatum;
 

@@ -28,7 +28,11 @@ namespace Jbtronics\SettingsBundle\Tests\Manager;
 use Jbtronics\SettingsBundle\Manager\SettingsCacheInterface;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use Jbtronics\SettingsBundle\Metadata\MetadataManagerInterface;
+use Jbtronics\SettingsBundle\Metadata\ParameterMetadata;
+use Jbtronics\SettingsBundle\Metadata\SettingsMetadata;
+use Jbtronics\SettingsBundle\ParameterTypes\StringType;
 use Jbtronics\SettingsBundle\Settings\EmbeddedSettings;
+use Jbtronics\SettingsBundle\Storage\InMemoryStorageAdapter;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Helpers\TestEnum;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\CacheableSettings;
 use Jbtronics\SettingsBundle\Tests\TestApplication\Settings\EmbedSettings;
@@ -252,5 +256,35 @@ class SettingsCacheTest extends KernelTestCase
         $this->settingsCache->invalidateAll();
         $this->assertFalse($this->settingsCache->hasData($simpleMetadata));
         $this->assertFalse($this->settingsCache->hasData($cacheableMetadata));
+    }
+
+    public function testCacheIsNotUsedAfterConfigurationChange(): void
+    {
+        $create = static fn(string $name = 'test', array $storageOptions = [], string $class = SimpleSettings::class, mixed ...$parameter): SettingsMetadata => new SettingsMetadata(
+            className: $class,
+            parameterMetadata: [new ParameterMetadata(...array_merge(
+                ['className' => $class, 'propertyName' => 'value1', 'type' => StringType::class, 'nullable' => false], $parameter
+            ))],
+            storageAdapter: InMemoryStorageAdapter::class,
+            name: $name,
+            storageAdapterOptions: $storageOptions,
+        );
+
+        $this->settingsCache->setData($create(), new SimpleSettings());
+
+        try {
+            //The same configuration must use the cached data, also with another metadata instance
+            $this->assertTrue($this->settingsCache->hasData($create()));
+            $this->assertTrue($this->settingsCache->hasData($create(label: 'Only the label changed')));
+
+            $this->assertFalse($this->settingsCache->hasData($create(name: 'other')));
+            $this->assertFalse($this->settingsCache->hasData($create(storageOptions: ['filename' => 'other.json'])));
+            $this->assertFalse($this->settingsCache->hasData($create(options: ['option' => 'other'])));
+            $this->assertFalse($this->settingsCache->hasData($create(envVar: 'ENV', envVarMapper: 'trim')));
+            //Options which can not be serialized must not cause an error
+            $this->assertFalse($this->settingsCache->hasData($create(options: ['closure' => static fn() => null])));
+        } finally {
+            $this->settingsCache->invalidateData($create());
+        }
     }
 }

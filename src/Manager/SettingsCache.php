@@ -45,12 +45,16 @@ final class SettingsCache implements SettingsCacheInterface
     private const CACHE_TAG = 'jbtronics_settings_cached_data';
     private const CACHE_CLASS_TAG_PREFIX = 'jbtronics_settings_class_';
 
+    /** @var \WeakMap<SettingsMetadata, string> */
+    private readonly \WeakMap $configurationHashes;
+
     public function __construct(
         private readonly TagAwareAdapterInterface $cache,
         private readonly int $ttl = 0,
         private readonly bool $invalidateOnEnvChange = true,
     )
     {
+        $this->configurationHashes = new \WeakMap();
     }
 
     public function hasData(SettingsMetadata $metadata): bool
@@ -139,11 +143,56 @@ final class SettingsCache implements SettingsCacheInterface
         return substr(hash("xxh3", json_encode($relevantEnvData, JSON_THROW_ON_ERROR)), 0, 8);
     }
 
+    /**
+     * Returns a hash of the configuration, which affects the values of the cached data (e.g. where the data is stored, or
+     * the default values, which are used for parameters missing in the storage).
+     */
+    private function getConfigurationHash(SettingsMetadata $settings): string
+    {
+        if (isset($this->configurationHashes[$settings])) {
+            return $this->configurationHashes[$settings];
+        }
+
+        $parameters = [];
+        foreach ($settings->getParameters() as $parameter) {
+            $property = PropertyAccessHelper::getAccessibleReflectionProperty($settings->getClassName(), $parameter->getPropertyName());
+
+            $parameters[$parameter->getPropertyName()] = array_map($this->serializeForHash(...), [
+                $parameter->getName(),
+                $parameter->getOptions(),
+                $parameter->getEnvVar(),
+                $parameter->getEnvVarMode(),
+                $parameter->getEnvVarMapper(),
+                $property->hasDefaultValue() ? $property->getDefaultValue() : null,
+            ]);
+        }
+        //The order of the parameters does not affect the data
+        ksort($parameters);
+
+        return $this->configurationHashes[$settings] = hash('xxh3', serialize([
+            $settings->getStorageKey(),
+            $settings->getStorageAdapter(),
+            $this->serializeForHash($settings->getStorageAdapterOptions()),
+            $parameters,
+        ]));
+    }
+
+    private function serializeForHash(mixed $value): string
+    {
+        try {
+            return serialize($value);
+        } catch (\Throwable) {
+            //Not everything can be serialized (e.g. closures)
+            return get_debug_type($value);
+        }
+    }
+
     private function getCacheKey(SettingsMetadata $settings): string
     {
         //Use the schema hash, this is unique for the settings class and its parameters, and will change if the schema changes
         //giving us a unique cache key for the settings class, and automatically invalidates the cache if the schema changes
-        $tmp = self::CACHE_KEY_PREFIX . $settings->getSchemaHash();
+        //The schema hash only describes the structure of the data, so we also need to consider everything that affects the values
+        $tmp = self::CACHE_KEY_PREFIX . $settings->getSchemaHash() . '_' . $this->getConfigurationHash($settings);
 
         if ($this->invalidateOnEnvChange) {
             $tmp .= '_' . $this->getEnvVarHash($settings);

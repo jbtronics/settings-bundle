@@ -43,10 +43,19 @@ whole settings class can not be cached.
 * When cached settings are written back the storage adapter, additional overhead is introduced, as the cache has to be
 updated too. In scenarios, where settings change very often, this might have a negative impact on performance, and caching
 might be not very useful.
-* The cache is not invalidated on changes of environment variables. That means, that if you change the value of an
-environment variable, to overwrite a settings parameter value, the cache will still contain the old value. **Therefore, you
-must clear the cache, if you change the value of an environment variable**, or it will not have any effect. You can do
-this via the normal `console cache:clear` command.
+* By default, changing the value of an environment variable, which overwrites a settings parameter, is detected and the 
+cached data is not used anymore. If you disable this via the `cache.invalidate_on_env_change` option, you must clear the
+cache manually after changing an environment variable, or the change will not have any effect.
+* Changes to the configuration of a settings class (e.g. default values of properties, or parameter types) are detected
+automatically. However, changes to the code which generates the values are not detected (e.g. the `resetToDefaultValues()`
+method, custom parameter types or the function used as `envVarMapper`). After such changes, you should clear the cached 
+settings manually.
+
+You can clear all cached settings with the following command (the stored settings are not affected):
+
+```bash
+php bin/console cache:pool:invalidate-tags jbtronics_settings_cached_data
+```
 
 ## Usage
 

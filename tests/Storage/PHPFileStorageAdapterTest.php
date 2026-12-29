@@ -122,4 +122,42 @@ class PHPFileStorageAdapterTest extends TestCase
         $this->service->reset();
         $this->assertEquals(['test' => 'reset'], $this->service->load('test'));
     }
+
+    public function testSaveDoesNotUseOutdatedOpcache(): void
+    {
+        if (!function_exists('opcache_invalidate')) {
+            $this->markTestSkipped('This test requires opcache.');
+        }
+
+        mkdir(self::STORAGE_DIR, 0777, true);
+        $file = self::STORAGE_DIR.'/settings.php';
+
+        //The opcache can only be configured at startup, so we need a new process. file_put_contents() simulates the change
+        //of another process, which does not share the opcache.
+        $code = sprintf(<<<'PHP'
+            require %s;
+            $create = fn() => new \Jbtronics\SettingsBundle\Storage\PHPFileStorageAdapter(%s, 'settings.php');
+            $file = %s;
+            file_put_contents($file, '<?php return ["first" => ["a" => 1]];');
+            $create()->load('first');
+            file_put_contents($file, '<?php return ["first" => ["a" => 1], "external" => ["b" => 2]];');
+            if ($create()->load('external') !== null) { echo 'NO_OPCACHE'; }
+            $create()->save('second', ['c' => 3]);
+            PHP,
+            var_export(dirname((new \ReflectionClass(\Composer\Autoload\ClassLoader::class))->getFileName(), 2).'/autoload.php', true),
+            var_export(self::STORAGE_DIR, true),
+            var_export($file, true)
+        );
+        exec(sprintf('%s -d opcache.enable=1 -d opcache.enable_cli=1 -d opcache.validate_timestamps=0 -d opcache.file_update_protection=0 -r %s 2>&1',
+            escapeshellarg(PHP_BINARY), escapeshellarg($code)), $output, $exitCode);
+
+        $this->assertSame(0, $exitCode, implode("\n", $output));
+        if (in_array('NO_OPCACHE', $output, true)) {
+            $this->markTestSkipped('The opcache is not active on CLI.');
+        }
+
+        $content = file_get_contents($file);
+        $this->assertStringContainsString("'external'", $content);
+        $this->assertStringContainsString("'second'", $content);
+    }
 }

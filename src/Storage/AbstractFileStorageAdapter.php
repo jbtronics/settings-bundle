@@ -74,7 +74,7 @@ abstract class AbstractFileStorageAdapter implements StorageAdapterInterface, Re
             //Always reload the current file content, as our cache might be empty (if load() was never called in this
             //process, e.g. because the settings came from the settings cache) or outdated (if another process changed the file).
             //Otherwise, we would overwrite all other keys in the file.
-            $content = $this->loadFileContent($filePath) ?? [];
+            $content = $this->loadCurrentFileContent($filePath) ?? [];
             $content[$key] = $data;
 
             //Write the content to the file
@@ -125,6 +125,15 @@ abstract class AbstractFileStorageAdapter implements StorageAdapterInterface, Re
 
         //Unserialize the content into the normalized representation
         return $this->unserialize($content);
+    }
+
+    /**
+     * Load the content of the file for modifying it. Unlike loadFileContent(), this must never return outdated content
+     * (e.g. from an opcode cache), as this would overwrite the changes of other processes.
+     */
+    protected function loadCurrentFileContent(string $filePath): ?array
+    {
+        return $this->loadFileContent($filePath);
     }
 
     /**

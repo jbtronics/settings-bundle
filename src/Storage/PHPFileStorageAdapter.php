@@ -67,6 +67,17 @@ final class PHPFileStorageAdapter extends AbstractFileStorageAdapter
         return require $filePath;
     }
 
+    protected function loadCurrentFileContent(string $filePath): ?array
+    {
+        //Another process, which does not share our opcode cache (e.g. CLI and web server), might have changed the file.
+        //If opcache.validate_timestamps is disabled, we would never notice that
+        if (function_exists('opcache_invalidate')) {
+            opcache_invalidate($filePath, true);
+        }
+
+        return $this->loadFileContent($filePath);
+    }
+
     protected function saveFileContent(string $filePath, ?array $data): void
     {
         parent::saveFileContent($filePath, $data);
